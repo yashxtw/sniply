@@ -1,0 +1,9 @@
+node_modules
+.next
+.wxt
+.output
+dist
+coverage
+playwright-report
+test-results
+pnpm-lock.yaml

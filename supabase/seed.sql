@@ -1,0 +1,44 @@
+-- Optional development seed script for Margin.
+-- Usage: Replace the placeholder user UUID below with an existing auth.users(id) UUID
+-- from your local or staging Supabase project before running.
+--
+-- DO $$
+-- DECLARE
+--   v_user_id UUID := '00000000-0000-0000-0000-000000000000';
+--   v_col_systems UUID := gen_random_uuid();
+--   v_col_research UUID := gen_random_uuid();
+--   v_note_id UUID := gen_random_uuid();
+-- BEGIN
+--   INSERT INTO public.collections (id, user_id, name)
+--   VALUES
+--     (v_col_systems, v_user_id, 'System Design'),
+--     (v_col_research, v_user_id, 'Research');
+--
+--   INSERT INTO public.notes (id, user_id, collection_id, title, is_favorite)
+--   VALUES (v_note_id, v_user_id, v_col_systems, 'Distributed Systems Reading Notes', TRUE);
+--
+--   INSERT INTO public.note_blocks (
+--     note_id, type, content, original_text, source_url, source_title, source_domain, position
+--   )
+--   VALUES
+--     (
+--       v_note_id,
+--       'highlight',
+--       'Idempotency ensures that retrying the same operation after a transient network failure produces the exact same final state.',
+--       'Idempotency ensures that retrying the same operation after a transient network failure produces the exact same final state.',
+--       'https://example.com/articles/idempotent-apis',
+--       'Designing Idempotent APIs',
+--       'example.com',
+--       0
+--     ),
+--     (
+--       v_note_id,
+--       'thought',
+--       'We should apply deterministic UUID operation IDs to every offline queue item.',
+--       NULL,
+--       NULL,
+--       NULL,
+--       NULL,
+--       1
+--     );
+-- END $$;
