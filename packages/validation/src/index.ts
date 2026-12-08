@@ -30,7 +30,17 @@ export const safeHttpUrlSchema = z
 
 export const blockFormattingSchema = z
   .object({
-    headingLevel: z.union([z.literal(1), z.literal(2), z.literal(3)]).optional(),
+    richContent: z.string().max(100000).optional(),
+    headingLevel: z
+      .union([
+        z.literal(1),
+        z.literal(2),
+        z.literal(3),
+        z.literal(4),
+        z.literal(5),
+        z.literal(6),
+      ])
+      .optional(),
     language: z.string().trim().max(50).optional(),
     items: z.array(z.string().max(10000)).max(500).optional(),
     marks: z

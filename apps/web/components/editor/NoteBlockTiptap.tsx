@@ -1,9 +1,10 @@
 "use client";
 
-import React, { useEffect } from "react";
+import React, { useEffect, useRef } from "react";
 import Placeholder from "@tiptap/extension-placeholder";
 import { EditorContent, useEditor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
+import { Mark } from "@tiptap/core";
 import {
   Code2,
   Heading2,
@@ -13,12 +14,24 @@ import {
 } from "lucide-react";
 import type { BlockFormatting, BlockType } from "@margin/types";
 
+const PermanentHighlight = Mark.create({
+  name: "permanentHighlight",
+  inclusive: false,
+  parseHTML() {
+    return [{ tag: 'mark[data-permanent-highlight="true"]' }];
+  },
+  renderHTML() {
+    return ["mark", { "data-permanent-highlight": "true", class: "permanent-text-highlight" }, 0];
+  },
+});
+
 interface NoteBlockTiptapProps {
   blockId: string;
   blockType: BlockType;
   content: string;
   formatting: BlockFormatting | null;
-  onChange: (nextContent: string, nextType: BlockType, nextFormatting: BlockFormatting | null) => void;
+  onChange?: (nextContent: string, nextType: BlockType, nextFormatting: BlockFormatting | null) => void;
+  readOnly?: boolean;
 }
 
 function buildInitialEditorHtml(
@@ -26,14 +39,20 @@ function buildInitialEditorHtml(
   blockType: BlockType,
   formatting: BlockFormatting | null,
 ): string {
+  if (formatting?.richContent) return formatting.richContent;
   const escaped = content
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;");
 
+  if (formatting?.headingLevel) {
+    const level = formatting.headingLevel;
+    return `<h${level}>${escaped.replace(/\n/g, "<br />")}</h${level}>`;
+  }
+
   if (blockType === "heading") {
     const level = formatting?.headingLevel ?? 2;
-    return `<h${level}>${escaped}</h${level}>`;
+    return `<h${level}>${escaped.replace(/\n/g, "<br />")}</h${level}>`;
   }
   if (blockType === "code") {
     return `<pre><code>${escaped}</code></pre>`;
@@ -67,12 +86,17 @@ export const NoteBlockTiptap: React.FC<NoteBlockTiptapProps> = ({
   content,
   formatting,
   onChange,
+  readOnly = false,
 }) => {
+  const suppressUpdateRef = useRef(false);
+  const lastHeadingLevelRef = useRef<number | undefined>(formatting?.headingLevel);
+
   const editor = useEditor({
     extensions: [
       StarterKit.configure({
-        heading: { levels: [1, 2, 3] },
+        heading: { levels: [1, 2, 3, 4, 5, 6] },
       }),
+      PermanentHighlight,
       Placeholder.configure({
         placeholder:
           blockType === "highlight"
@@ -84,7 +108,26 @@ export const NoteBlockTiptap: React.FC<NoteBlockTiptapProps> = ({
     ],
     content: buildInitialEditorHtml(content, blockType, formatting),
     immediatelyRender: false,
+    editable: !readOnly,
+    editorProps: {
+      handleKeyDown: (view, event) => {
+        if (event.key !== "Enter" || view.state.selection.empty) return false;
+        const highlightMark = view.state.schema.marks.permanentHighlight;
+        if (!highlightMark) return false;
+        event.preventDefault();
+        const { from, to } = view.state.selection;
+        view.dispatch(
+          view.state.tr.addMark(from, to, highlightMark.create()),
+        );
+        return true;
+      },
+    },
     onUpdate: ({ editor: ed }) => {
+      if (readOnly) return;
+      if (suppressUpdateRef.current) {
+        return;
+      }
+
       const plain = ed.getText({ blockSeparator: "\n" });
       if (!plain.trim()) return;
 
@@ -92,52 +135,75 @@ export const NoteBlockTiptap: React.FC<NoteBlockTiptapProps> = ({
       let resolvedFormatting: BlockFormatting | null = formatting;
 
       if (blockType !== "highlight" && blockType !== "thought") {
-        if (ed.isActive("heading", { level: 1 })) {
+        let matchedHeading: 1 | 2 | 3 | 4 | 5 | 6 | undefined;
+        for (const lvl of [1, 2, 3, 4, 5, 6] as const) {
+          if (ed.isActive("heading", { level: lvl })) {
+            matchedHeading = lvl;
+            break;
+          }
+        }
+
+        if (matchedHeading) {
           resolvedType = "heading";
-          resolvedFormatting = { headingLevel: 1 };
-        } else if (ed.isActive("heading", { level: 2 })) {
-          resolvedType = "heading";
-          resolvedFormatting = { headingLevel: 2 };
-        } else if (ed.isActive("heading", { level: 3 })) {
-          resolvedType = "heading";
-          resolvedFormatting = { headingLevel: 3 };
+          resolvedFormatting = { ...(formatting ?? {}), headingLevel: matchedHeading };
         } else if (ed.isActive("bulletList")) {
           resolvedType = "bullet_list";
           resolvedFormatting = {
+            ...(formatting ?? {}),
             items: plain.split("\n").filter(Boolean),
           };
         } else if (ed.isActive("orderedList")) {
           resolvedType = "numbered_list";
           resolvedFormatting = {
+            ...(formatting ?? {}),
             items: plain.split("\n").filter(Boolean),
           };
         } else if (ed.isActive("codeBlock")) {
           resolvedType = "code";
-          resolvedFormatting = { language: formatting?.language ?? "plaintext" };
+          resolvedFormatting = { ...(formatting ?? {}), language: formatting?.language ?? "plaintext" };
         } else {
           resolvedType = "paragraph";
-          resolvedFormatting = null;
+          resolvedFormatting = formatting;
         }
       }
 
-      onChange(plain, resolvedType, resolvedFormatting);
+      const withRichContent = {
+        ...(resolvedFormatting ?? {}),
+        richContent: ed.getHTML(),
+      };
+      onChange?.(plain, resolvedType, withRichContent);
     },
   });
 
-  // Update editor if external blockId changes
+  // Sync heading level changes triggered by the block's p -> h6..h1 -> p button
+  useEffect(() => {
+    if (!editor) return;
+    const nextLevel = formatting?.headingLevel;
+    if (nextLevel === lastHeadingLevelRef.current) return;
+    lastHeadingLevelRef.current = nextLevel;
+
+    if (nextLevel) editor.chain().focus().setHeading({ level: nextLevel }).run();
+    else editor.chain().focus().setParagraph().run();
+  }, [editor, blockType, content, formatting, readOnly]);
+
+  // Update editor if external blockId or content changes while not focused
   useEffect(() => {
     if (!editor) return;
     const currentText = editor.getText({ blockSeparator: "\n" });
     if (currentText !== content && !editor.isFocused) {
+      lastHeadingLevelRef.current = formatting?.headingLevel;
       editor.commands.setContent(buildInitialEditorHtml(content, blockType, formatting));
     }
   }, [blockId, content, blockType, formatting, editor]);
 
-  const showToolbar = blockType !== "highlight" && blockType !== "thought";
+  // const showToolbar =
+  //   blockType === "bullet_list" ||
+  //   blockType === "numbered_list" ||
+  //   blockType === "code";
 
   return (
     <div className="space-y-1.5">
-      {showToolbar && editor && (
+      {/* {showToolbar && editor && (
         <div className="flex flex-wrap items-center gap-1 border-b border-border/60 pb-1.5">
           <button
             type="button"
@@ -200,7 +266,7 @@ export const NoteBlockTiptap: React.FC<NoteBlockTiptapProps> = ({
             <Code2 className="h-3.5 w-3.5" />
           </button>
         </div>
-      )}
+      )} */}
 
       <div className="text-sm leading-relaxed text-foreground">
         <EditorContent editor={editor} />

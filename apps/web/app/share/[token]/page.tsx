@@ -5,6 +5,7 @@ import { ExternalLink, Lock } from "lucide-react";
 import { sanitizeHttpUrl } from "@margin/utils";
 import { shareTokenSchema } from "@margin/validation";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { NoteBlockTiptap } from "@/components/editor/NoteBlockTiptap";
 import { sha256Hex } from "@/lib/api/crypto";
 import {
   mapPublicSharedNote,
@@ -121,7 +122,7 @@ export default async function SharedNotePage(context: {
           </p>
         </header>
 
-        <div className="space-y-4">
+        <div className="selection:bg-yellow-300 selection:text-zinc-950">
           {sharedNote.blocks.length === 0 ? (
             <p className="text-sm text-muted">This shared note has no blocks yet.</p>
           ) : (
@@ -132,37 +133,74 @@ export default async function SharedNotePage(context: {
               return (
                 <article
                   key={block.id}
-                  className={`rounded-[12px] border p-5 ${
+                  className={`py-1 ${
                     isHighlight
-                      ? "border-border border-l-4 border-l-accent bg-surface"
-                      : "border-border bg-surface/70"
+                      // ? "border-border border-l-4 border-l-accent bg-surface"
+                      // : "border-border bg-surface/70"
                   }`}
                 >
-                  {block.type === "heading" ? (
-                    <h2 className="text-lg font-semibold">{block.content}</h2>
-                  ) : block.type === "code" ? (
-                    <pre className="overflow-x-auto rounded-lg border border-border bg-background p-3 font-mono text-xs">
-                      <code>{block.content}</code>
-                    </pre>
-                  ) : block.type === "bullet_list" ? (
-                    <ul className="list-disc space-y-1 pl-5 text-sm leading-relaxed">
-                      {block.content.split("\n").map((line, i) => (
-                        <li key={i}>{line}</li>
-                      ))}
-                    </ul>
-                  ) : block.type === "numbered_list" ? (
-                    <ol className="list-decimal space-y-1 pl-5 text-sm leading-relaxed">
-                      {block.content.split("\n").map((line, i) => (
-                        <li key={i}>{line}</li>
-                      ))}
-                    </ol>
-                  ) : (
-                    <p className="whitespace-pre-wrap text-sm leading-relaxed">
-                      {block.content}
-                    </p>
-                  )}
+                  {(() => {
+                    if (block.formatting?.richContent) {
+                      return (
+                        <NoteBlockTiptap
+                          blockId={block.id}
+                          blockType={block.type}
+                          content={block.content}
+                          formatting={block.formatting}
+                          readOnly
+                        />
+                      );
+                    }
 
-                  {isHighlight && (safeUrl || block.sourceDomain) && (
+                    const headingLvl =
+                      block.formatting?.headingLevel ??
+                      (block.type === "heading" ? 2 : undefined);
+
+                    if (headingLvl) {
+                      const headingClasses: Record<number, string> = {
+                        1: "font-display text-2xl font-bold leading-snug",
+                        2: "font-display text-xl font-bold leading-snug",
+                        3: "font-display text-lg font-semibold leading-snug",
+                        4: "font-display text-base font-semibold leading-snug",
+                        5: "font-display text-sm font-semibold leading-normal",
+                        6: "font-display text-xs font-semibold uppercase tracking-wide leading-normal",
+                      };
+                      const cls = headingClasses[headingLvl] ?? headingClasses[2]!;
+                      return <p className={cls}>{block.content}</p>;
+                    }
+                    if (block.type === "code") {
+                      return (
+                        <pre className="overflow-x-auto rounded-lg border border-border bg-background p-3 font-mono text-xs">
+                          <code>{block.content}</code>
+                        </pre>
+                      );
+                    }
+                    if (block.type === "bullet_list") {
+                      return (
+                        <ul className="list-disc space-y-1 pl-5 text-sm leading-relaxed">
+                          {block.content.split("\n").map((line, i) => (
+                            <li key={i}>{line}</li>
+                          ))}
+                        </ul>
+                      );
+                    }
+                    if (block.type === "numbered_list") {
+                      return (
+                        <ol className="list-decimal space-y-1 pl-5 text-sm leading-relaxed">
+                          {block.content.split("\n").map((line, i) => (
+                            <li key={i}>{line}</li>
+                          ))}
+                        </ol>
+                      );
+                    }
+                    return (
+                      <p className="whitespace-pre-wrap text-sm leading-relaxed">
+                        {block.content}
+                      </p>
+                    );
+                  })()}
+
+                  {/* {isHighlight && (safeUrl || block.sourceDomain) && (
                     <div className="mt-3 border-t border-border/60 pt-2.5 text-xs text-muted">
                       {safeUrl ? (
                         <a
@@ -180,7 +218,7 @@ export default async function SharedNotePage(context: {
                         <span>{block.sourceDomain}</span>
                       )}
                     </div>
-                  )}
+                  )} */}
                 </article>
               );
             })

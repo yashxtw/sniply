@@ -8,7 +8,9 @@ export type BlockType =
   | "code";
 
 export interface BlockFormatting {
-  headingLevel?: 1 | 2 | 3;
+  /** Serialized Tiptap document used to preserve inline formatting. */
+  richContent?: string;
+  headingLevel?: 1 | 2 | 3 | 4 | 5 | 6;
   language?: string;
   items?: string[];
   marks?: {

@@ -81,21 +81,60 @@ body {
 
 .ProseMirror h1 {
   font-family: var(--font-display), sans-serif;
-  font-size: 1.375rem;
-  font-weight: 600;
-  margin: 0.5rem 0;
+  font-size: 1.75rem;
+  font-weight: 700;
+  line-height: 1.25;
+  margin: 0.25rem 0;
 }
 
 .ProseMirror h2 {
   font-family: var(--font-display), sans-serif;
-  font-size: 1.15rem;
-  font-weight: 600;
-  margin: 0.5rem 0;
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.3;
+  margin: 0.25rem 0;
 }
 
 .ProseMirror h3 {
   font-family: var(--font-display), sans-serif;
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1.35;
+  margin: 0.2rem 0;
+}
+
+.ProseMirror h4 {
+  font-family: var(--font-display), sans-serif;
+  font-size: 1.125rem;
+  font-weight: 600;
+  line-height: 1.4;
+  margin: 0.15rem 0;
+}
+
+.ProseMirror h5 {
+  font-family: var(--font-display), sans-serif;
   font-size: 1rem;
   font-weight: 600;
-  margin: 0.25rem 0;
+  line-height: 1.45;
+  margin: 0.1rem 0;
+}
+
+.ProseMirror h6 {
+  font-family: var(--font-display), sans-serif;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.5;
+  letter-spacing: 0.02em;
+  margin: 0.1rem 0;
+}
+
+.permanent-text-highlight {
+  background-color: #fde047;
+  color: inherit;
+  border-radius: 0.12em;
+  padding-inline: 0.04em;
+}
+
+.dark .permanent-text-highlight {
+  color: #000;
 }

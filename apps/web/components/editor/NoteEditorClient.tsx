@@ -9,15 +9,10 @@ import {
   ArrowLeft,
   CheckCircle2,
   CloudOff,
-  Code2,
   ExternalLink,
   GripVertical,
-  Heading2,
-  List,
-  ListOrdered,
   Loader2,
   MessageSquarePlus,
-  Pilcrow,
   RotateCcw,
   Share2,
   Star,
@@ -175,6 +170,69 @@ export const NoteEditorClient: React.FC<NoteEditorClientProps> = ({ noteId }) =>
       }, 650);
 
       blockTimersRef.current.set(blockId, timer);
+    },
+    [queryClient],
+  );
+
+  const handleCycleHeading = useCallback(
+    (block: NoteBlock) => {
+      const currentLevel =
+        block.formatting?.headingLevel ??
+        (block.type === "heading" ? 2 : undefined);
+      const nextLevel: 1 | 2 | 3 | 4 | 5 | 6 | undefined =
+        currentLevel === undefined
+          ? 6
+          : currentLevel > 1
+            ? ((currentLevel - 1) as 1 | 2 | 3 | 4 | 5 | 6)
+            : undefined;
+
+      const baseFormatting = { ...(block.formatting ?? {}) };
+      if (nextLevel) {
+        baseFormatting.headingLevel = nextLevel;
+      } else {
+        delete baseFormatting.headingLevel;
+      }
+      const nextFormatting: BlockFormatting | null =
+        Object.keys(baseFormatting).length > 0 ? baseFormatting : null;
+
+      const nextType: BlockType =
+        block.type === "highlight" || block.type === "thought"
+          ? block.type
+          : nextLevel
+            ? "heading"
+            : "paragraph";
+
+      setBlocks((prev) =>
+        prev.map((b) =>
+          b.id === block.id
+            ? { ...b, type: nextType, formatting: nextFormatting }
+            : b,
+        ),
+      );
+
+      markPending(`block:${block.id}`);
+      const existingTimer = blockTimersRef.current.get(block.id);
+      if (existingTimer) clearTimeout(existingTimer);
+
+      const timer = setTimeout(() => {
+        void webApiClient
+          .updateBlock(block.id, {
+            type: nextType,
+            formatting: nextFormatting,
+          })
+          .then(() => {
+            markSaved(`block:${block.id}`);
+            void queryClient.invalidateQueries({ queryKey: ["notes"] });
+          })
+          .catch((err) => {
+            setSaveStatus(navigator.onLine ? "error" : "offline");
+            setSaveError(
+              err instanceof Error ? err.message : "Failed to save heading style.",
+            );
+          });
+      }, 450);
+
+      blockTimersRef.current.set(block.id, timer);
     },
     [queryClient],
   );
@@ -531,9 +589,29 @@ export const NoteEditorClient: React.FC<NoteEditorClientProps> = ({ noteId }) =>
                   </div>
 
                   <div className="flex shrink-0 items-center gap-2 pt-0.5 text-muted opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
-                    <span className="font-mono text-[10px] font-medium uppercase tracking-wider text-muted/60 select-none">
+                    {/* <span className="font-mono text-[10px] font-medium uppercase tracking-wider text-muted/60 select-none">
                       {block.type.replace("_", " ")}
-                    </span>
+                    </span> */}
+                    <button
+                      type="button"
+                      onClick={() => handleCycleHeading(block)}
+                      className="inline-flex h-5 w-5 items-center justify-center rounded border border-border bg-background font-mono text-[10px] font-semibold text-foreground hover:border-accent hover:text-accent"
+                      title="Cycle heading level (p → h6 → h5 → h4 → h3 → h2 → h1 → p)"
+                      aria-label={`Block style ${
+                        block.formatting?.headingLevel
+                          ? `h${block.formatting.headingLevel}`
+                          : block.type === "heading"
+                            ? "h2"
+                            : "p"
+                      }, click to cycle`}
+                      data-testid="block-heading-cycle-btn"
+                    >
+                      {block.formatting?.headingLevel
+                        ? `h${block.formatting.headingLevel}`
+                        : block.type === "heading"
+                          ? "h2"
+                          : "p"}
+                    </button>
 
                     <span className="font-mono text-[10px] whitespace-nowrap">
                       {formatRelativeTime(block.createdAt)}
@@ -583,51 +661,6 @@ export const NoteEditorClient: React.FC<NoteEditorClientProps> = ({ noteId }) =>
         >
           <MessageSquarePlus className="h-3.5 w-3.5" />
           Thought
-        </Button>
-        <Button
-          size="sm"
-          variant="secondary"
-          disabled={addingBlock}
-          onClick={() => void handleAddBlock("heading")}
-        >
-          <Heading2 className="h-3.5 w-3.5" />
-          Heading
-        </Button>
-        <Button
-          size="sm"
-          variant="secondary"
-          disabled={addingBlock}
-          onClick={() => void handleAddBlock("paragraph")}
-        >
-          <Pilcrow className="h-3.5 w-3.5" />
-          Paragraph
-        </Button>
-        <Button
-          size="sm"
-          variant="secondary"
-          disabled={addingBlock}
-          onClick={() => void handleAddBlock("bullet_list")}
-        >
-          <List className="h-3.5 w-3.5" />
-          Bullet list
-        </Button>
-        <Button
-          size="sm"
-          variant="secondary"
-          disabled={addingBlock}
-          onClick={() => void handleAddBlock("numbered_list")}
-        >
-          <ListOrdered className="h-3.5 w-3.5" />
-          Numbered list
-        </Button>
-        <Button
-          size="sm"
-          variant="secondary"
-          disabled={addingBlock}
-          onClick={() => void handleAddBlock("code")}
-        >
-          <Code2 className="h-3.5 w-3.5" />
-          Code
         </Button>
       </div>
 

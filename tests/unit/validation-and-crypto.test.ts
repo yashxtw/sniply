@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import {
+  blockFormattingSchema,
   createBlockSchema,
   createNoteSchema,
   safeHttpUrlSchema,
@@ -77,5 +78,15 @@ describe("Validation schemas & security checks", () => {
 
     expect(verifyPkceS256(verifier, challenge)).toBe(true);
     expect(verifyPkceS256(`${verifier}tampered`, challenge)).toBe(false);
+  });
+
+  it("validates headingLevel 1 through 6 in blockFormattingSchema", () => {
+    for (const lvl of [1, 2, 3, 4, 5, 6] as const) {
+      expect(blockFormattingSchema.safeParse({ headingLevel: lvl }).success).toBe(
+        true,
+      );
+    }
+    expect(blockFormattingSchema.safeParse({ headingLevel: 0 }).success).toBe(false);
+    expect(blockFormattingSchema.safeParse({ headingLevel: 7 }).success).toBe(false);
   });
 });
